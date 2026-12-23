@@ -80,15 +80,15 @@ class CtestTestResult(TestResultExtensionPoint):
                 if child.tag != 'Test':
                     continue
 
-                result.test_count += 1
-
                 try:
                     status = child.attrib['Status']
                 except KeyError:
                     logger.warning(
-                        f"Skipping '{latest_xml_path}': a 'test' tag lacks a "
-                        "'Status' attribute")
-                    break
+                        f"Skipping a 'Test' tag in '{latest_xml_path}': "
+                        "lacks a 'Status' attribute")
+                    continue
+
+                result.test_count += 1
 
                 if status == 'failed':
                     result.failure_count += 1
@@ -104,8 +104,7 @@ class CtestTestResult(TestResultExtensionPoint):
                             'failure message',
                             child.findtext('Results/Measurement/Value')))
                     result.details.append('\n'.join(lines))
-            else:
-                results.add(result)
+            results.add(result)
         return results
 
 
