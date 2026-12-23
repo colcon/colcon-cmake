@@ -2,6 +2,7 @@
 # Licensed under the Apache License, Version 2.0
 
 from xml.etree.ElementTree import ElementTree
+from xml.etree.ElementTree import ParseError
 
 from colcon_core.logging import colcon_logger
 from colcon_core.plugin_system import satisfies_version
@@ -39,7 +40,12 @@ class CtestTestResult(TestResultExtensionPoint):
                 files.add(str(tag_file))
 
             # find the latest Test.xml file
-            latest_xml_dir = tag_file.read_text().splitlines()[0]
+            tag_lines = tag_file.read_text().splitlines()
+            if not tag_lines or not tag_lines[0].strip():
+                logger.warning(
+                    f"Skipping '{tag_file}': TAG file is empty")
+                continue
+            latest_xml_dir = tag_lines[0]
             latest_xml_path = tag_file.parent / latest_xml_dir / 'Test.xml'
             if not latest_xml_path.exists():
                 logger.warning(
@@ -49,7 +55,13 @@ class CtestTestResult(TestResultExtensionPoint):
 
             # parse the XML file
             tree = ElementTree()
-            root = tree.parse(str(latest_xml_path))
+            try:
+                root = tree.parse(str(latest_xml_path))
+            except ParseError as e:
+                logger.warning(
+                    f"Skipping '{latest_xml_path}': failed to parse XML file: "
+                    f'{e}')
+                continue
 
             # check if the root tag looks like a CTest file
             if root.tag != 'Site':
