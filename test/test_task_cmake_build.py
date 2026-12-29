@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 from types import SimpleNamespace
 
+from colcon_cmake.task.cmake import build
 from colcon_cmake.task.cmake.build import CmakeBuildTask
 from colcon_core.event_handler.console_direct import ConsoleDirectEventHandler
 from colcon_core.package_descriptor import PackageDescriptor
@@ -83,6 +84,40 @@ def _test_build_package(
             (install_base / 'share' / 'out-file').is_file()
     finally:
         event_loop.close()
+
+
+def test_reconfigure_with_initial_cache(tmp_path, monkeypatch):
+    cmake_args = ['-C', str(tmp_path / 'initial cache.cmake'), '-G', 'Ninja']
+    args = SimpleNamespace(
+        path=str(tmp_path / 'src'),
+        build_base=str(tmp_path),
+        install_base=str(tmp_path / 'install'),
+        cmake_args=list(cmake_args),
+        cmake_force_configure=True,
+        cmake_clean_cache=False,
+    )
+    task = CmakeBuildTask()
+    task.set_context(context=TaskContext(
+        pkg=SimpleNamespace(name='test-package'), args=args, dependencies={}))
+
+    command = []
+
+    async def capture_command(context, cmd, **kwargs):
+        command.extend(cmd)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(build, 'CMAKE_EXECUTABLE', 'cmake')
+    monkeypatch.setattr(build, 'run', capture_command)
+    event_loop = new_event_loop()
+    try:
+        event_loop.run_until_complete(task._reconfigure(args, {}))
+    finally:
+        event_loop.close()
+
+    assert command == [
+        'cmake', *cmake_args,
+        '-DCMAKE_INSTALL_PREFIX=' + args.install_base, args.path]
+    assert args.cmake_args == cmake_args
 
 
 @pytest.mark.parametrize(

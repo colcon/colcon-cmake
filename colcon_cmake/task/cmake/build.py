@@ -141,8 +141,7 @@ class CmakeBuildTask(TaskExtensionPoint):
             return
 
         # invoke CMake / reconfigure target
-        cmake_args = [args.path]
-        cmake_args += (args.cmake_args or [])
+        cmake_args = list(args.cmake_args or [])
         cmake_args += ['-DCMAKE_INSTALL_PREFIX=' + args.install_base]
         generator = get_generator(args.build_base, args.cmake_args)
         if os.name == 'nt' and generator is None:
@@ -170,9 +169,11 @@ class CmakeBuildTask(TaskExtensionPoint):
             raise RuntimeError("Could not find 'cmake' executable")
         os.makedirs(args.build_base, exist_ok=True)
         add_api_queries(args.build_base)
+        # Older CMake versions can mistake the file after -C for the source
+        # directory unless the source path is last.
         completed = await run(
             self.context,
-            [CMAKE_EXECUTABLE] + cmake_args,
+            [CMAKE_EXECUTABLE, *cmake_args, args.path],
             cwd=args.build_base, env=env)
         # in the case CMake fails with an error code make sure to delete the
         # buildfile if it exists to avoid not running reconfigure next time
